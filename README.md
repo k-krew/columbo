@@ -1,5 +1,6 @@
 # columbo
 
+![Claude Assisted](https://img.shields.io/badge/Made%20with-Claude-8A2BE2?logo=anthropic)
 ![CI](https://github.com/k-krew/columbo/actions/workflows/release.yml/badge.svg)
 ![Go](https://img.shields.io/badge/Go-1.21+-00ADD8?logo=go)
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue)
@@ -214,6 +215,10 @@ rules:
 ```
 
 > If `get` on `namespaces` is not permitted, columbo assumes the namespace exists and continues — it will not fail on limited RBAC.
+
+## Contributing
+
+Contributions are welcome! Feel free to open issues and pull requests. Whether it's a bug fix, new feature, documentation improvement, or just a question - all input is appreciated.
 
 ## License
 
