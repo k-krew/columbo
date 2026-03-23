@@ -21,6 +21,9 @@ archives:
 checksum:
   name_template: "checksums.txt"
 
+release:
+  replace_existing_artifacts: true
+
 changelog:
   sort: asc
   filters:
@@ -36,7 +39,7 @@ homebrew_casks:
       name: homebrew-tap
       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
     homepage: "https://github.com/k-krew/columbo"
-    description: "Identify suspicious Kubernetes pods using a suspicion score"
+    description: "Identify suspicious Kubernetes pods using a score"
     license: "Apache-2.0"
     binaries: [columbo]
     hooks:
