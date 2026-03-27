@@ -97,129 +97,17 @@ echo $?   # 0 = clean, 1 = suspicious pods found, 2 = error
 |---|---|---|---|
 | `--kubeconfig` | | `~/.kube/config` | Path to kubeconfig file |
 | `--context` | | current context | Kubernetes context to use |
-| `--namespace` | `-n` | all namespaces | Limit to a specific namespace |
-| `--threshold` | | `70` | Minimum score to include in output |
-| `--age-threshold` | | `7d` | Minimum pod age to consider (`1h`, `24h`, `7d`, …) |
-| `--ignore-annotation` | | `orphan-check/ignore` | Exclude pods carrying this annotation with value `"true"` |
-| `--output` | `-o` | `text` | Output format: `text` or `json` |
-| `--explain` | | `false` | Show per-pod scoring breakdown |
-| `--quiet` | `-q` | `false` | Suppress all output (exit code only) |
-
-## Scoring
-
-Columbo scores every pod that passes the pre-filtering stage. Signals are independent and additive.
-
-| Signal | Points |
-|---|---|
-| No `ownerReferences` (bare / manually created pod) | +50 |
-| No Service selector matches the pod's labels | +10 |
-| No labels | +10 |
-| Namespace is `default` or `test` | +5 |
-| Phase is `Failed` or `Succeeded` | +20 |
-| Any container (or init container) in `CrashLoopBackOff` | +15 |
-| No CPU/memory requests or limits on any container | +10 |
-| Pod name contains a debug-like substring | +15 |
-| `serviceAccountName` is `default` (or empty) | +5 |
-
-**Debug-like substrings** (case-insensitive): `debug`, `test`, `shell`, `ubuntu`, `busybox`, `curl`.
-
-**Owned pods** (Deployment, Job, …) are still scored on all other signals — the `+50` only fires for truly bare pods with no `ownerReferences`.
-
-**DaemonSet and StatefulSet** pods are skipped before scoring entirely.
-
-## Pre-scoring Filters
-
-Pods are filtered before scoring — they never receive a score and never appear in output:
-
-| Filter | Condition |
-|---|---|
-| Too young | Pod age < `--age-threshold` |
-| Ignored annotation | Pod has `--ignore-annotation` key with value `"true"` (case-insensitive) |
-| Managed controller | Pod is owned by a `DaemonSet` or `StatefulSet` |
-
-## Output Formats
-
-### `text` — tabular (default)
-
-```
-NAMESPACE     POD                         SCORE   AGE
-default       nginx-debug                 125     12d
-kube-system   nsenter-75l64h              75      419d
-```
-
-With `--explain`:
-
-```
-default/nginx-debug   score: 125
-  - no ownerReferences (+50)
-  - no Service match (+10)
-  - debug-like name ("debug") (+15)
-  - ...
-----------------------------------------
-```
-
-### `json` — machine-readable
-
-```bash
-columbo -o json
-```
-
-```json
-[
-  {
-    "namespace": "default",
-    "pod": "nginx-debug",
-    "score": 125,
-    "age": "12d"
-  }
-]
-```
-
-With `--explain` the `"reasons"` array is included:
-
-```json
-[
-  {
-    "namespace": "default",
-    "pod": "nginx-debug",
-    "score": 125,
-    "age": "12d",
-    "reasons": [
-      "no ownerReferences (+50)",
-      "no Service match (+10)",
-      "debug-like name (\"debug\") (+15)"
-    ]
-  }
-]
-```
-
-## Exit Codes
-
-| Code | Meaning |
-|---|---|
-| `0` | No suspicious pods found |
-| `1` | One or more suspicious pods detected |
-| `2` | Execution error (API unreachable, bad flags, …) |
-
-## Safety
-
-columbo is strictly **read-only**. It only calls `LIST` and `GET` on pods, services, and namespaces. It never creates, updates, or deletes any resource.
-
-Minimum required RBAC:
-
-```yaml
-rules:
-  - apiGroups: [""]
-    resources: ["pods", "services", "namespaces"]
-    verbs: ["get", "list"]
-```
-
-> If `get` on `namespaces` is not permitted, columbo assumes the namespace exists and continues — it will not fail on limited RBAC.
+| `--namespace` | `-n` | all namespaces | Namespace to scan |
+| `--threshold` | `-t` | `70` | Minimum score to report a pod |
+| `--age-threshold` | `-a` | `7d` | Minimum age of pod to consider (e.g. 24h, 7d) |
+| `--explain` | `-e` | `false` | Show scoring breakdown |
+| `--output` | `-o` | `text` | Output format (text, json) |
+| `--quiet` | `-q` | `false` | Silent mode; use exit code only |
 
 ## Contributing
 
-Contributions are welcome! Feel free to open issues and pull requests. Whether it's a bug fix, new feature, documentation improvement, or just a question - all input is appreciated.
+Contributions are welcome! To add a new scoring signal, suggest a filter, or report a bug, please open an issue or submit a Pull Request. For major changes, please open an issue first to discuss what you would like to change.
 
 ## License
 
-Apache License 2.0 — see [LICENSE](LICENSE).
+[Apache License 2.0](LICENSE)
