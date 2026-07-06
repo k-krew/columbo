@@ -315,6 +315,73 @@ func TestScoreDefaultServiceAccount(t *testing.T) {
 	}
 }
 
+// --- scoreLatestImageTag ---
+
+func TestScoreLatestImageTag_LatestTag(t *testing.T) {
+	pod := corev1.Pod{}
+	pod.Spec.Containers = []corev1.Container{{Name: "app", Image: "nginx:latest"}}
+	pts, reason := scoreLatestImageTag(pod)
+	if pts != 10 {
+		t.Errorf("expected 10 for :latest image, got %d", pts)
+	}
+	if reason == "" {
+		t.Error("expected a reason string")
+	}
+}
+
+func TestScoreLatestImageTag_NoTag(t *testing.T) {
+	pod := corev1.Pod{}
+	pod.Spec.Containers = []corev1.Container{{Name: "app", Image: "nginx"}}
+	pts, _ := scoreLatestImageTag(pod)
+	if pts != 10 {
+		t.Errorf("expected 10 for image with no tag, got %d", pts)
+	}
+}
+
+func TestScoreLatestImageTag_PinnedTag(t *testing.T) {
+	pod := corev1.Pod{}
+	pod.Spec.Containers = []corev1.Container{{Name: "app", Image: "nginx:1.25.3"}}
+	pts, _ := scoreLatestImageTag(pod)
+	if pts != 0 {
+		t.Errorf("expected 0 for pinned image tag, got %d", pts)
+	}
+}
+
+func TestScoreLatestImageTag_InitContainerLatest(t *testing.T) {
+	pod := corev1.Pod{}
+	pod.Spec.Containers = []corev1.Container{{Name: "app", Image: "myapp:v1.0"}}
+	pod.Spec.InitContainers = []corev1.Container{{Name: "init", Image: "busybox:latest"}}
+	pts, _ := scoreLatestImageTag(pod)
+	if pts != 10 {
+		t.Errorf("expected 10 when an init container uses :latest, got %d", pts)
+	}
+}
+
+func TestScoreLatestImageTag_RegistryWithPort_NoTag(t *testing.T) {
+	pod := corev1.Pod{}
+	pod.Spec.Containers = []corev1.Container{{Name: "app", Image: "registry.io:5000/myapp"}}
+	pts, _ := scoreLatestImageTag(pod)
+	if pts != 10 {
+		t.Errorf("expected 10 for image with registry port but no image tag, got %d", pts)
+	}
+}
+
+func TestScoreLatestImageTag_RegistryWithPort_PinnedTag(t *testing.T) {
+	pod := corev1.Pod{}
+	pod.Spec.Containers = []corev1.Container{{Name: "app", Image: "registry.io:5000/myapp:v2"}}
+	pts, _ := scoreLatestImageTag(pod)
+	if pts != 0 {
+		t.Errorf("expected 0 for registry image with pinned tag, got %d", pts)
+	}
+}
+
+func TestScoreLatestImageTag_NoContainers(t *testing.T) {
+	pts, _ := scoreLatestImageTag(corev1.Pod{})
+	if pts != 0 {
+		t.Errorf("expected 0 for pod with no containers, got %d", pts)
+	}
+}
+
 // --- AboveThreshold ---
 
 func TestAboveThreshold(t *testing.T) {

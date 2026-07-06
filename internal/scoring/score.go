@@ -58,6 +58,7 @@ func Score(pod corev1.Pod, in Input) Result {
 	r.add(scoreNoResources(pod))
 	r.add(scoreDebugName(pod))
 	r.add(scoreDefaultServiceAccount(pod))
+	r.add(scoreLatestImageTag(pod))
 
 	return r
 }

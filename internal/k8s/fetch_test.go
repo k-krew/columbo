@@ -42,7 +42,7 @@ func TestNamespaceExists_NotFound(t *testing.T) {
 
 func TestNamespaceExists_Forbidden(t *testing.T) {
 	client := fake.NewClientset()
-	client.Fake.PrependReactor("get", "namespaces",
+	client.PrependReactor("get", "namespaces",
 		func(_ k8stesting.Action) (bool, runtime.Object, error) {
 			return true, nil, apierrors.NewForbidden(
 				schema.GroupResource{Resource: "namespaces"}, "my-ns", nil,
@@ -61,7 +61,7 @@ func TestNamespaceExists_Forbidden(t *testing.T) {
 
 func TestNamespaceExists_TransientError(t *testing.T) {
 	client := fake.NewClientset()
-	client.Fake.PrependReactor("get", "namespaces",
+	client.PrependReactor("get", "namespaces",
 		func(_ k8stesting.Action) (bool, runtime.Object, error) {
 			return true, nil, apierrors.NewServiceUnavailable("cluster unavailable")
 		},
@@ -112,7 +112,7 @@ func TestFetchPods_Pagination(t *testing.T) {
 
 	client := fake.NewClientset()
 	callCount := 0
-	client.Fake.PrependReactor("list", "pods",
+	client.PrependReactor("list", "pods",
 		func(action k8stesting.Action) (bool, runtime.Object, error) {
 			la := action.(k8stesting.ListAction)
 			callCount++

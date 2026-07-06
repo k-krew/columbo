@@ -105,7 +105,6 @@ func run(cfg *config) error {
 		return fmt.Errorf("--threshold: must be >= 0, got %d", cfg.threshold)
 	}
 
-
 	client, err := k8s.NewClient(cfg.kubeconfig, cfg.context)
 	if err != nil {
 		return fmt.Errorf("cannot build Kubernetes client: %w", err)
@@ -177,9 +176,13 @@ func run(cfg *config) error {
 			}
 		case "text":
 			if len(results) == 0 {
-				fmt.Fprintln(os.Stdout, "no suspicious pods found")
+				if _, err := fmt.Fprintln(os.Stdout, "no suspicious pods found"); err != nil {
+					return fmt.Errorf("text output: %w", err)
+				}
 			} else {
-				output.Text(os.Stdout, results, cfg.explain, now)
+				if err := output.Text(os.Stdout, results, cfg.explain, now); err != nil {
+					return fmt.Errorf("text output: %w", err)
+				}
 			}
 		}
 	}
