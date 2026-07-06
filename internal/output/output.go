@@ -38,34 +38,49 @@ func FormatAge(start time.Time, now time.Time) string {
 
 // Text writes a tabular NAMESPACE / POD / SCORE / AGE table to w.
 // When explain is true it appends a per-pod reasons block below each row.
-func Text(w io.Writer, results []scoring.Result, explain bool, now time.Time) {
-	tw := tabwriter.NewWriter(w, 0, 0, 3, ' ', 0)
-	fmt.Fprintln(tw, "NAMESPACE\tPOD\tSCORE\tAGE")
+func Text(w io.Writer, results []scoring.Result, explain bool, now time.Time) error {
+	ew := &errWriter{w: w}
 
+	tw := tabwriter.NewWriter(w, 0, 0, 3, ' ', 0)
+	tew := &errWriter{w: tw}
+	tew.writef("NAMESPACE\tPOD\tSCORE\tAGE\n")
 	for _, r := range results {
 		age := "-"
 		if r.Pod.Status.StartTime != nil {
 			age = FormatAge(r.Pod.Status.StartTime.Time, now)
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%d\t%s\n",
-			r.Pod.Namespace,
-			r.Pod.Name,
-			r.Score,
-			age,
-		)
+		tew.writef("%s\t%s\t%d\t%s\n", r.Pod.Namespace, r.Pod.Name, r.Score, age)
 	}
-	tw.Flush()
+	if tew.err != nil {
+		return tew.err
+	}
+	if err := tw.Flush(); err != nil {
+		return err
+	}
 
 	if explain {
-		fmt.Fprintln(w)
+		ew.writef("\n")
 		for _, r := range results {
-			fmt.Fprintf(w, "%s/%s   score: %d\n", r.Pod.Namespace, r.Pod.Name, r.Score)
+			ew.writef("%s/%s   score: %d\n", r.Pod.Namespace, r.Pod.Name, r.Score)
 			for _, reason := range r.Reasons {
-				fmt.Fprintf(w, "  - %s\n", reason)
+				ew.writef("  - %s\n", reason)
 			}
-			fmt.Fprintln(w, strings.Repeat("-", 40))
+			ew.writef("%s\n", strings.Repeat("-", 40))
 		}
 	}
+	return ew.err
+}
+
+type errWriter struct {
+	w   io.Writer
+	err error
+}
+
+func (ew *errWriter) writef(format string, args ...any) {
+	if ew.err != nil {
+		return
+	}
+	_, ew.err = fmt.Fprintf(ew.w, format, args...)
 }
 
 // JSON writes results as a JSON array to w, matching the PRD schema.

@@ -109,3 +109,31 @@ func scoreDefaultServiceAccount(pod corev1.Pod) (int, string) {
 	}
 	return 0, ""
 }
+
+func scoreLatestImageTag(pod corev1.Pod) (int, string) {
+	allContainers := append(pod.Spec.Containers, pod.Spec.InitContainers...)
+	for _, c := range allContainers {
+		if hasLatestOrNoTag(c.Image) {
+			return 10, "uses :latest or missing image tag (+10)"
+		}
+	}
+	return 0, ""
+}
+
+// hasLatestOrNoTag returns true when the image reference uses the :latest tag
+// or omits a tag entirely (which Docker resolves to :latest at pull time).
+// Registry host:port prefixes (e.g. registry.io:5000/image) are handled by
+// examining only the final path component for the colon separator.
+func hasLatestOrNoTag(image string) bool {
+	if image == "" {
+		return false
+	}
+	lastSlash := strings.LastIndex(image, "/")
+	nameAndTag := image[lastSlash+1:]
+	colon := strings.LastIndex(nameAndTag, ":")
+	if colon == -1 {
+		return true
+	}
+	tag := nameAndTag[colon+1:]
+	return tag == "latest" || tag == ""
+}

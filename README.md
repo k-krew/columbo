@@ -38,7 +38,7 @@ default/nginx-debug   score: 125
 
 ## Features
 
-- **Suspicion scoring** — each pod is scored against 9 independent signals; only pods meeting the threshold are shown
+- **Suspicion scoring** — each pod is scored against 10 independent signals; only pods meeting the threshold are shown
 - **Explainable results** — `--explain` shows exactly which signals fired and why
 - **Pre-scoring filters** — DaemonSet and StatefulSet pods are always skipped; pods younger than `--age-threshold` and pods with an ignore annotation are excluded before scoring
 - **Read-only** — columbo never modifies or deletes anything in the cluster
@@ -120,6 +120,7 @@ Columbo scores every pod that passes the pre-filtering stage. Signals are indepe
 | No CPU/memory requests or limits on any container | +10 |
 | Pod name contains a debug-like substring | +15 |
 | `serviceAccountName` is `default` (or empty) | +5 |
+| Any container image uses `:latest` or has no tag | +10 |
 
 **Debug-like substrings** (case-insensitive): `debug`, `test`, `shell`, `ubuntu`, `busybox`, `curl`.
 
