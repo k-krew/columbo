@@ -62,7 +62,8 @@ go install github.com/k-krew/columbo@latest
 
 ```bash
 brew tap k-krew/tap
-brew install columbo
+brew trust k-krew/tap
+brew install --cask columbo
 ```
 
 ### From source
