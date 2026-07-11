@@ -2,6 +2,7 @@
 
 ![Claude Assisted](https://img.shields.io/badge/Made%20with-Claude-8A2BE2?logo=anthropic)
 ![CI](https://github.com/k-krew/columbo/actions/workflows/release.yml/badge.svg)
+![Release](https://img.shields.io/github/v/release/k-krew/columbo?sort=semver)
 ![Go](https://img.shields.io/badge/Go-1.21+-00ADD8?logo=go)
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue)
 
@@ -36,6 +37,10 @@ default/nginx-debug   score: 125
 ----------------------------------------
 ```
 
+## Why Columbo?
+
+Identifying abandoned resources in a Kubernetes cluster is hard. Labels rot, owners leave, and standard dashboards show you *what* is running, but not *why*. Columbo automates the detective work by looking for classic signs of neglect (no owners, missing services, default namespaces, old age, and failure states). By mathematically scoring these signals, Columbo helps platform teams reclaim wasted resources and reduce clutter without blindly deleting workloads.
+
 ## Features
 
 - **Suspicion scoring** — each pod is scored against 10 independent signals; only pods meeting the threshold are shown
@@ -46,6 +51,12 @@ default/nginx-debug   score: 125
 - **Multiple output formats** — `text` (tabular) and `json`
 
 ## Installation
+
+### Go Install
+
+```bash
+go install github.com/k-krew/columbo@latest
+```
 
 ### Homebrew (macOS / Linux)
 
@@ -127,7 +138,9 @@ The table below shows the **default** point values. Every value can be overridde
 
 **Debug-like substrings** (case-insensitive): `debug`, `test`, `shell`, `ubuntu`, `busybox`, `curl`.
 
-**Owned pods** (Deployment, Job, …) are still scored on all other signals — the `+50` only fires for truly bare pods with no `ownerReferences`.
+**Owned pods** (Deployments, Jobs, …) are still scored on all other signals — the `+50` only fires for truly bare pods with no `ownerReferences`.
+
+**Jobs and CronJobs:** Pods owned by Jobs are fully scored. Because old, forgotten Jobs often linger in `Succeeded` or `Failed` states, they naturally rack up points (e.g., `+20` for Terminal Phase, `+5` for default namespace). If an abandoned Job accumulates enough points, Columbo will flag it for cleanup.
 
 **DaemonSet and StatefulSet** pods are skipped before scoring entirely.
 
