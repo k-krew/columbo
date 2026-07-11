@@ -15,6 +15,7 @@ type Result struct {
 // Input carries everything the scorer needs beyond the pod itself.
 type Input struct {
 	Services []corev1.Service
+	Weights  Weights
 	// servicesByNS is built lazily on first use via IndexServices.
 	servicesByNS map[string][]corev1.Service
 }
@@ -42,23 +43,23 @@ func AboveThreshold(results []Result, threshold int) []Result {
 }
 
 // Score evaluates a single pod against all scoring rules and returns a Result.
-// Bare pods (no ownerReferences) receive the +50 signal; pods with owners skip
-// that signal but are still scored on every other rule.
+// Bare pods (no ownerReferences) receive the no-owner signal; pods with owners
+// skip that signal but are still scored on every other rule.
 func Score(pod corev1.Pod, in Input) Result {
 	r := Result{Pod: pod}
-
+	w := in.Weights
 	nsServices := in.servicesByNS[pod.Namespace]
 
-	r.add(scoreNoOwnerRefs(pod))
-	r.add(scoreNoServiceMatch(pod, nsServices))
-	r.add(scoreNoLabels(pod))
-	r.add(scoreSuspiciousNamespace(pod))
-	r.add(scorePhase(pod))
-	r.add(scoreCrashLoopBackOff(pod))
-	r.add(scoreNoResources(pod))
-	r.add(scoreDebugName(pod))
-	r.add(scoreDefaultServiceAccount(pod))
-	r.add(scoreLatestImageTag(pod))
+	r.add(scoreNoOwnerRefs(pod, w.NoOwnerRefs))
+	r.add(scoreNoServiceMatch(pod, nsServices, w.NoServiceMatch))
+	r.add(scoreNoLabels(pod, w.NoLabels))
+	r.add(scoreSuspiciousNamespace(pod, w.SuspiciousNamespace))
+	r.add(scorePhase(pod, w.TerminalPhase))
+	r.add(scoreCrashLoopBackOff(pod, w.CrashLoopBackOff))
+	r.add(scoreNoResources(pod, w.NoResources))
+	r.add(scoreDebugName(pod, w.DebugName))
+	r.add(scoreDefaultServiceAccount(pod, w.DefaultServiceAccount))
+	r.add(scoreLatestImageTag(pod, w.LatestImageTag))
 
 	return r
 }

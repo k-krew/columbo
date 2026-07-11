@@ -42,6 +42,8 @@ type config struct {
 	output           string
 	explain          bool
 	quiet            bool
+	configFile       string
+	thresholdChanged bool
 }
 
 var cfg config
@@ -57,6 +59,7 @@ forgotten or abandoned. The higher the score, the more suspicious the pod.`,
 		if cmd.Flags().Changed("ignore-annotation") && cfg.ignoreAnnotation == "" {
 			return fmt.Errorf("--ignore-annotation: value must not be empty; omit the flag to disable it or provide a key")
 		}
+		cfg.thresholdChanged = cmd.Flags().Changed("threshold")
 		return run(&cfg)
 	},
 }
@@ -74,6 +77,7 @@ func init() {
 	rootCmd.Flags().StringVarP(&cfg.output, "output", "o", "text", "output format: text or json")
 	rootCmd.Flags().BoolVar(&cfg.explain, "explain", false, "include per-pod scoring breakdown")
 	rootCmd.Flags().BoolVarP(&cfg.quiet, "quiet", "q", false, "suppress all output (exit code only)")
+	rootCmd.Flags().StringVar(&cfg.configFile, "config", "", "path to .columbo.yaml configuration file")
 }
 
 func Execute() {
@@ -103,6 +107,27 @@ func run(cfg *config) error {
 
 	if cfg.threshold < 0 {
 		return fmt.Errorf("--threshold: must be >= 0, got %d", cfg.threshold)
+	}
+
+	weights := scoring.DefaultWeights()
+	threshold := cfg.threshold
+
+	configPath := cfg.configFile
+	if configPath == "" {
+		if _, err := os.Stat(".columbo.yaml"); err == nil {
+			configPath = ".columbo.yaml"
+		}
+	}
+
+	if configPath != "" {
+		fc, err := loadConfigFile(configPath)
+		if err != nil {
+			return fmt.Errorf("--config: %w", err)
+		}
+		weights = applyFileWeights(weights, fc.Weights)
+		if !cfg.thresholdChanged && fc.Threshold != nil {
+			threshold = *fc.Threshold
+		}
 	}
 
 	client, err := k8s.NewClient(cfg.kubeconfig, cfg.context)
@@ -149,6 +174,7 @@ func run(cfg *config) error {
 
 	in := scoring.Input{
 		Services: services,
+		Weights:  weights,
 	}
 	in.IndexServices()
 
@@ -156,7 +182,7 @@ func run(cfg *config) error {
 	for _, pod := range pods {
 		results = append(results, scoring.Score(pod, in))
 	}
-	results = scoring.AboveThreshold(results, cfg.threshold)
+	results = scoring.AboveThreshold(results, threshold)
 	sort.Slice(results, func(i, j int) bool {
 		a, b := results[i], results[j]
 		if a.Score != b.Score {

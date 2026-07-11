@@ -7,14 +7,14 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
-func scoreNoOwnerRefs(pod corev1.Pod) (int, string) {
+func scoreNoOwnerRefs(pod corev1.Pod, points int) (int, string) {
 	if len(pod.OwnerReferences) == 0 {
-		return 50, "no ownerReferences (+50)"
+		return points, fmt.Sprintf("no ownerReferences (+%d)", points)
 	}
 	return 0, ""
 }
 
-func scoreNoServiceMatch(pod corev1.Pod, services []corev1.Service) (int, string) {
+func scoreNoServiceMatch(pod corev1.Pod, services []corev1.Service, points int) (int, string) {
 	for _, svc := range services {
 		if svc.Namespace != pod.Namespace {
 			continue
@@ -26,7 +26,7 @@ func scoreNoServiceMatch(pod corev1.Pod, services []corev1.Service) (int, string
 			return 0, ""
 		}
 	}
-	return 10, "no Service match (+10)"
+	return points, fmt.Sprintf("no Service match (+%d)", points)
 }
 
 // labelsMatchSelector returns true when every key-value pair in selector is
@@ -40,44 +40,44 @@ func labelsMatchSelector(labels, selector map[string]string) bool {
 	return true
 }
 
-func scoreNoLabels(pod corev1.Pod) (int, string) {
+func scoreNoLabels(pod corev1.Pod, points int) (int, string) {
 	if len(pod.Labels) == 0 {
-		return 10, "no labels (+10)"
+		return points, fmt.Sprintf("no labels (+%d)", points)
 	}
 	return 0, ""
 }
 
-func scoreSuspiciousNamespace(pod corev1.Pod) (int, string) {
+func scoreSuspiciousNamespace(pod corev1.Pod, points int) (int, string) {
 	ns := pod.Namespace
 	if ns == "default" || ns == "test" {
-		return 5, fmt.Sprintf("namespace=%s (+5)", ns)
+		return points, fmt.Sprintf("namespace=%s (+%d)", ns, points)
 	}
 	return 0, ""
 }
 
-func scorePhase(pod corev1.Pod) (int, string) {
+func scorePhase(pod corev1.Pod, points int) (int, string) {
 	phase := pod.Status.Phase
 	if phase == corev1.PodFailed || phase == corev1.PodSucceeded {
-		return 20, fmt.Sprintf("phase=%s (+20)", phase)
+		return points, fmt.Sprintf("phase=%s (+%d)", phase, points)
 	}
 	return 0, ""
 }
 
-func scoreCrashLoopBackOff(pod corev1.Pod) (int, string) {
+func scoreCrashLoopBackOff(pod corev1.Pod, points int) (int, string) {
 	allStatuses := append(pod.Status.ContainerStatuses, pod.Status.InitContainerStatuses...)
 	for _, cs := range allStatuses {
 		if cs.State.Waiting != nil && cs.State.Waiting.Reason == "CrashLoopBackOff" {
-			return 15, "CrashLoopBackOff (+15)"
+			return points, fmt.Sprintf("CrashLoopBackOff (+%d)", points)
 		}
 	}
 	return 0, ""
 }
 
-// scoreNoResources awards +10 when every container (including init containers)
+// scoreNoResources awards points when every container (including init containers)
 // has no meaningful CPU or memory constraint. An explicitly set quantity of
 // zero (e.g. cpu: "0") is treated the same as absent — a zero limit is no
 // constraint at all, so the signal still fires.
-func scoreNoResources(pod corev1.Pod) (int, string) {
+func scoreNoResources(pod corev1.Pod, points int) (int, string) {
 	allContainers := append(pod.Spec.Containers, pod.Spec.InitContainers...)
 	for _, c := range allContainers {
 		r := c.Resources
@@ -88,33 +88,33 @@ func scoreNoResources(pod corev1.Pod) (int, string) {
 			return 0, ""
 		}
 	}
-	return 10, "no CPU/memory requests or limits (+10)"
+	return points, fmt.Sprintf("no CPU/memory requests or limits (+%d)", points)
 }
 
 var debugSubstrings = []string{"debug", "test", "shell", "ubuntu", "busybox", "curl"}
 
-func scoreDebugName(pod corev1.Pod) (int, string) {
+func scoreDebugName(pod corev1.Pod, points int) (int, string) {
 	lower := strings.ToLower(pod.Name)
 	for _, sub := range debugSubstrings {
 		if strings.Contains(lower, sub) {
-			return 15, fmt.Sprintf("debug-like name (%q) (+15)", sub)
+			return points, fmt.Sprintf("debug-like name (%q) (+%d)", sub, points)
 		}
 	}
 	return 0, ""
 }
 
-func scoreDefaultServiceAccount(pod corev1.Pod) (int, string) {
+func scoreDefaultServiceAccount(pod corev1.Pod, points int) (int, string) {
 	if pod.Spec.ServiceAccountName == "default" || pod.Spec.ServiceAccountName == "" {
-		return 5, "serviceAccountName=default (+5)"
+		return points, fmt.Sprintf("serviceAccountName=default (+%d)", points)
 	}
 	return 0, ""
 }
 
-func scoreLatestImageTag(pod corev1.Pod) (int, string) {
+func scoreLatestImageTag(pod corev1.Pod, points int) (int, string) {
 	allContainers := append(pod.Spec.Containers, pod.Spec.InitContainers...)
 	for _, c := range allContainers {
 		if hasLatestOrNoTag(c.Image) {
-			return 10, "uses :latest or missing image tag (+10)"
+			return points, fmt.Sprintf("uses :latest or missing image tag (+%d)", points)
 		}
 	}
 	return 0, ""

@@ -33,3 +33,6 @@ go.work.sum
 
 columbo
 .work
+
+# Local configuration (created for testing; not meant to be committed)
+.columbo.yaml

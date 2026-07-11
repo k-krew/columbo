@@ -104,10 +104,13 @@ echo $?   # 0 = clean, 1 = suspicious pods found, 2 = error
 | `--output` | `-o` | `text` | Output format: `text` or `json` |
 | `--explain` | | `false` | Show per-pod scoring breakdown |
 | `--quiet` | `-q` | `false` | Suppress all output (exit code only) |
+| `--config` | | | Path to a `.columbo.yaml` configuration file |
 
 ## Scoring
 
 Columbo scores every pod that passes the pre-filtering stage. Signals are independent and additive.
+
+The table below shows the **default** point values. Every value can be overridden via a [configuration file](#configuration).
 
 | Signal | Points |
 |---|---|
@@ -137,6 +140,37 @@ Pods are filtered before scoring — they never receive a score and never appear
 | Too young | Pod age < `--age-threshold` |
 | Ignored annotation | Pod has `--ignore-annotation` key with value `"true"` (case-insensitive) |
 | Managed controller | Pod is owned by a `DaemonSet` or `StatefulSet` |
+
+## Configuration
+
+Signal weights and the score threshold can be overridden with a YAML file. Pass it via `--config`:
+
+```bash
+columbo --config .columbo.yaml
+```
+
+**Priority for `threshold`:** `--threshold` flag > `threshold` in config file > built-in default (70).
+
+All fields are optional. Omitted fields keep their default values.
+
+```yaml
+# .columbo.yaml
+threshold: 80
+
+weights:
+  no_owner_refs: 60         # default: 50
+  no_service_match: 10
+  no_labels: 10
+  suspicious_namespace: 5
+  terminal_phase: 20
+  crash_loop_backoff: 15
+  no_resources: 10
+  debug_name: 15
+  default_service_account: 5
+  latest_image_tag: 10
+```
+
+Setting a weight to `0` effectively disables that signal.
 
 ## Output Formats
 
